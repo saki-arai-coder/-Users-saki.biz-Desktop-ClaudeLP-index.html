@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>企業情報取得ツール</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #e2e0d8;
+    --text: #1a1917;
+    --muted: #8a8880;
+    --accent: #1a1917;
+    --success-bg: #eaf3de;
+    --success: #3b6d11;
+    --warn-bg: #faeeda;
+    --warn: #854f0b;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem;
+  }
+
+  header {
+    width: 100%;
+    max-width: 580px;
+    margin-bottom: 2.5rem;
+  }
+
+  header h1 {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.3px;
+  }
+
+  header p {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.75rem;
+    width: 100%;
+    max-width: 580px;
+    margin-bottom: 1rem;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .drop-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--bg);
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    background: #efede8;
+  }
+
+  .drop-icon {
+    width: 36px;
+    height: 36px;
+    margin: 0 auto 10px;
+    background: var(--border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .drop-icon svg { width: 18px; height: 18px; stroke: var(--muted); fill: none; }
+
+  .drop-text { font-size: 14px; color: var(--muted); }
+  .drop-text strong { color: var(--text); font-weight: 500; }
+  .drop-filename { font-size: 12px; color: var(--muted); margin-top: 6px; font-family: 'DM Mono', monospace; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 1.25rem;
+    display: none;
+  }
+
+  .stat {
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+  }
+
+  .stat-label { font-size: 11px; color: var(--muted); }
+  .stat-val { font-size: 24px; font-weight: 500; margin-top: 2px; }
+
+  .api-key-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 1rem;
+  }
+
+  .api-key-row input {
+    flex: 1;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .api-key-row input:focus { border-color: var(--accent); }
+  .api-key-row input::placeholder { color: var(--muted); }
+
+  .api-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .api-hint a { color: var(--text); }
+
+  .btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.12s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: var(--bg); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  .btn-primary:hover { opacity: 0.85; background: var(--accent); }
+
+  .action-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 1.25rem;
+  }
+
+  .action-row .btn { flex: 1; }
+
+  .progress-wrap { margin-top: 1.25rem; display: none; }
+  .progress-track { background: var(--bg); border-radius: 99px; height: 4px; overflow: hidden; }
+  .progress-fill { height: 4px; background: var(--accent); border-radius: 99px; width: 0%; transition: width 0.3s ease; }
+  .progress-text { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .log-wrap {
+    margin-top: 1rem;
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+  }
+
+  .log-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .log-item:last-child { border-bottom: none; }
+  .log-company { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log-phone { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .badge-ok { background: var(--success-bg); color: var(--success); }
+  .badge-ng { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+
+  .result-summary {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--success-bg);
+    border-radius: 10px;
+    margin-top: 1rem;
+    font-size: 14px;
+    color: var(--success);
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>企業情報取得ツール</h1>
+  <p>CSVをアップロードするだけで、電話番号・URLを自動取得します</p>
+</header>
+
+<div class="card">
+  <div class="section-label">CSVファイル</div>
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+    </div>
+    <div class="drop-text"><strong>クリックまたはドロップ</strong>してCSVを選択</div>
+    <div class="drop-filename" id="fileName">会社・URL・電話番号 の列に対応</div>
+    <input type="file" id="fileInput" accept=".csv" style="display:none">
+  </div>
+
+  <div class="stats" id="statsBox">
+    <div class="stat"><div class="stat-label">企業数</div><div class="stat-val" id="sTotal">0</div></div>
+    <div class="stat"><div class="stat-label">URL取得済み</div><div class="stat-val" id="sUrl">0</div></div>
+    <div class="stat"><div class="stat-label">電話番号取得済み</div><div class="stat-val" id="sPhone">0</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-label">Anthropic APIキー</div>
+  <div class="api-key-row">
+    <input type="password" id="apiKey" placeholder="sk-ant-api03-...">
+  </div>
+  <div class="api-hint">
+    APIキーは <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> で取得できます（無料枠あり）
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-label">実行</div>
+
+  <div class="action-row">
+    <button class="btn btn-primary" id="runBtn" onclick="runFetch()" disabled>取得開始</button>
+    <button class="btn" id="dlBtn" onclick="downloadCSV()" disabled>結果をダウンロード</button>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">処理中...</div>
+  </div>
+
+  <div class="result-summary" id="resultSummary">
+    取得完了！ <span id="resultCount"></span>
+  </div>
+
+  <div class="log-wrap" id="logWrap"></div>
+</div>
+
+<script>
+let parsedRows = [];
+let results = [];
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+document.getElementById('apiKey').addEventListener('input', updateRunBtn);
+
+function updateRunBtn() {
+  const hasFile = parsedRows.length > 0;
+  const hasKey = document.getElementById('apiKey').value.trim().length > 10;
+  document.getElementById('runBtn').disabled = !(hasFile && hasKey);
+}
+
+function handleFile(file) {
+  if (!file) return;
+  document.getElementById('fileName').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    parsedRows = parseCSV(e.target.result);
+    showStats();
+    updateRunBtn();
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function parseCSV(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (lines.length < 2) return [];
+  const headers = splitCSVLine(lines[0]);
+  return lines.slice(1).map(line => {
+    const vals = splitCSVLine(line);
+    const row = {};
+    headers.forEach((h, i) => row[h] = (vals[i] || '').trim());
+    return row;
+  }).filter(r => Object.values(r).some(v => v));
+}
+
+function splitCSVLine(line) {
+  const result = [];
+  let cur = '', inQuote = false;
+  for (let c of line) {
+    if (c === '"') { inQuote = !inQuote; }
+    else if (c === ',' && !inQuote) { result.push(cur.trim()); cur = ''; }
+    else { cur += c; }
+  }
+  result.push(cur.trim());
+  return result;
+}
+
+function showStats() {
+  const urlCount = parsedRows.filter(r => (r['URL'] || '').trim()).length;
+  const phoneCount = parsedRows.filter(r => (r['電話番号'] || '').trim()).length;
+  document.getElementById('sTotal').textContent = parsedRows.length;
+  document.getElementById('sUrl').textContent = urlCount;
+  document.getElementById('sPhone').textContent = phoneCount;
+  document.getElementById('statsBox').style.display = 'grid';
+}
+
+async function runFetch() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!parsedRows.length || !apiKey) return;
+
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('dlBtn').disabled = true;
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('logWrap').style.display = 'block';
+  document.getElementById('logWrap').innerHTML = '';
+  document.getElementById('resultSummary').style.display = 'none';
+  results = [];
+
+  for (let i = 0; i < parsedRows.length; i++) {
+    const row = parsedRows[i];
+    const company = (row['会社'] || row['企業名'] || row['company'] || Object.values(row)[0] || '').trim();
+    const existingUrl = (row['URL'] || '').trim();
+    const existingPhone = (row['電話番号'] || '').trim();
+
+    const pct = Math.round(((i + 1) / parsedRows.length) * 100);
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressText').textContent = `${i + 1} / ${parsedRows.length} 社処理中（${pct}%）`;
+
+    let url = existingUrl;
+    let phone = existingPhone;
+
+    if (!existingPhone && company) {
+      const res = await fetchCompanyInfo(company, existingUrl, apiKey);
+      url = res.url || existingUrl;
+      phone = res.phone || '';
+    }
+
+    results.push({ ...row, 'URL': url, '電話番号': phone });
+    addLog(company, url, phone);
+    await sleep(500);
+  }
+
+  const found = results.filter(r => r['電話番号']).length;
+  document.getElementById('progressText').textContent = `完了（${parsedRows.length}社）`;
+  document.getElementById('resultSummary').style.display = 'flex';
+  document.getElementById('resultCount').textContent = `${found}社 / ${parsedRows.length}社の電話番号を取得`;
+  document.getElementById('dlBtn').disabled = false;
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('sPhone').textContent = found;
+}
+
+async function fetchCompanyInfo(company, existingUrl, apiKey) {
+  try {
+    const prompt = `企業名: ${company}
+既知URL: ${existingUrl || 'なし'}
+
+この企業の公式サイトURLと代表電話番号を調べてください。
+必ずJSONのみで返答してください（説明文・マークダウン不要）:
+{"url": "https://...", "phone": "03-XXXX-XXXX"}
+電話番号が不明な場合はphoneを空文字にしてください。`;
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 200,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    const data = await res.json();
+    const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    const match = text.match(/\{[^}]*\}/);
+    if (match) return JSON.parse(match[0]);
+  } catch (e) {
+    console.error(e);
+  }
+  return { url: existingUrl, phone: '' };
+}
+
+function addLog(company, url, phone) {
+  const div = document.createElement('div');
+  div.className = 'log-item';
+  div.innerHTML = `
+    <span class="log-company" title="${company}">${company}</span>
+    <span class="log-phone">${phone || url || ''}</span>
+    <span class="badge ${phone ? 'badge-ok' : 'badge-ng'}">${phone ? '取得' : '未取得'}</span>
+  `;
+  document.getElementById('logWrap').appendChild(div);
+  div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function downloadCSV() {
+  if (!results.length) return;
+  const headers = ['会社', 'URL', '電話番号'];
+  const rows = [
+    '\uFEFF' + headers.join(','),
+    ...results.map(r => headers.map(h => `"${(r[h] || '').replace(/"/g, '""')}"`).join(','))
+  ];
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'results.csv';
+  a.click();
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
